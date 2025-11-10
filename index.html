@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CV Extractor: PDF/Image to Structured Data</title>
+  <style>
+    :root{
+      --bg:#0f172a;
+      --panel:#111827;
+      --muted:#9ca3af;
+      --text:#e5e7eb;
+      --accent:#22c55e;
+      --accent-2:#60a5fa;
+      --danger:#ef4444;
+      --warning:#f59e0b;
+      --card:#0b1220;
+      --chip:#1f2937;
+      --border:#243142;
+      --shadow: 0 6px 24px rgba(0,0,0,.25);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background: linear-gradient(180deg,#0a0f1f 0%, #0b1326 100%);
+      color:var(--text);
+    }
+    header{
+      padding:20px 16px;
+      border-bottom:1px solid var(--border);
+      background:rgba(15,23,42,.6);
+      backdrop-filter: blur(6px);
+      position:sticky; top:0; z-index:10;
+    }
+    .container{
+      max-width:1100px; margin:18px auto; padding:0 16px;
+    }
+    h1{font-size:20px; margin:0 0 6px 0}
+    .sub{color:var(--muted); font-size:13px}
+    .grid{
+      display:grid; grid-template-columns:1fr; gap:16px;
+    }
+    @media(min-width: 960px){
+      .grid{ grid-template-columns: 360px 1fr; }
+    }
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:14px;
+      box-shadow: var(--shadow);
+    }
+    .section-title{
+      padding:14px 16px; border-bottom:1px dashed var(--border);
+      font-weight:600; letter-spacing:.2px;
+    }
+    .panel-body{ padding:14px 16px; }
+    .uploader{
+      border:2px dashed var(--border);
+      border-radius:12px;
+      padding:18px;
+      background:var(--card);
+      text-align:center;
+    }
+    .uploader input{ display:none; }
+    .btn{
+      display:inline-flex; align-items:center; gap:8px;
+      background:var(--chip); color:var(--text);
+      padding:10px 14px; border-radius:10px; border:1px solid var(--border);
+      cursor:pointer; font-weight:600;
+    }
+    .btn:hover{ filter:brightness(1.05) }
+    .btn-primary{ background: linear-gradient(90deg, #16a34a, #22c55e); border:none; color:#04110a; }
+    .btn-secondary{ background: linear-gradient(90deg,#3b82f6,#60a5fa); border:none; color:#061127; }
+    .btn-danger{ background: linear-gradient(90deg,#ef4444,#f87171); border:none; color:#2b0a0a;}
+    .btn-ghost{ background:transparent; border:1px dashed var(--border); }
+    .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+    .chip{ background:var(--chip); color:var(--text); padding:6px 10px; border-radius:999px; font-size:12px; border:1px solid var(--border)}
+    .progress{
+      background:#101826; border:1px solid var(--border); border-radius:10px; overflow:hidden; height:12px;
+    }
+    .bar{ height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#84cc16); transition:width .2s ease; }
+    .row{
+      display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    }
+    .kv{
+      display:grid; gap:10px; grid-template-columns:1fr;
+    }
+    @media(min-width:720px){ .kv{ grid-template-columns:1fr 1fr; } }
+    textarea, input, select{
+      width:100%; background:#0b1220; color:var(--text);
+      border:1px solid var(--border); border-radius:10px; padding:10px; font-size:14px;
+    }
+    .section{
+      border:1px solid var(--border); border-radius:12px; padding:12px; background:#0d1628;
+      margin-bottom:12px;
+    }
+    .section h3{
+      margin:0 0 8px 0; font-size:15px; display:flex; align-items:center; justify-content:space-between;
+    }
+    .section-actions{ display:flex; gap:8px; }
+    .item{
+      border:1px dashed var(--border); border-radius:10px; padding:10px; margin:8px 0; background:#0a1324;
+    }
+    .muted{ color:var(--muted); font-size:12px; }
+    .footer-actions{
+      display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:8px;
+    }
+    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size:12px; }
+    .hidden{ display:none !important; }
+    .small{ font-size:12px; color:var(--muted); }
+    .pill{
+      background:#0b1220; border:1px solid var(--border); padding:6px 10px; border-radius:999px; font-size:12px;
+    }
+    .help{
+      font-size:12px; color:var(--muted); margin-top:6px;
+    }
+    .hr{ height:1px; background:var(--border); margin:10px 0; }
+    .notice{ background:#13240f; border:1px solid #1f3c17; color:#b1e3a1; padding:10px; border-radius:8px; font-size:12px; }
+    .warn{ background:#261a09; border:1px solid #3b2a12; color:#ffd7a1; padding:10px; border-radius:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>CV Extractor — PDF/Image to Structured CV Data</h1>
+      <div class="sub">Offline, in-browser parsing using PDF.js and Tesseract.js. Edit and export your data safely.</div>
+    </div>
+  </header>
+
+  <main class="container grid">
+    <!-- LEFT: Controls -->
+    <section class="panel">
+      <div class="section-title">1) Upload & Extract</div>
+      <div class="panel-body">
+        <div class="uploader" id="dropZone">
+          <p><strong>Drop PDF or Images (JPG/PNG)</strong> here</p>
+          <p class="small">Scanned PDFs will be OCR’d; digital PDFs use native text extraction.</p>
+          <label class="btn btn-primary" for="fileInput">Choose Files</label>
+          <input id="fileInput" type="file" accept=".pdf,image/*" multiple />
+          <div class="chips" id="fileList"></div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <div class="pill">OCR Language</div>
+          <select id="ocrLang">
+            <option value="eng" selected>English (eng)</option>
+            <option value="spa">Spanish (spa)</option>
+            <option value="fra">French (fra)</option>
+            <option value="deu">German (deu)</option>
+          </select>
+        </div>
+
+        <div class="help">You can mix PDFs and images. For multipage PDFs, each page is processed.</div>
+
+        <div style="margin-top:12px" class="row">
+          <button id="btnExtract" class="btn btn-secondary">Start Extraction</button>
+          <button id="btnClear" class="btn btn-ghost">Clear</button>
+        </div>
+
+        <div style="margin-top:14px" id="progressBlock" class="hidden">
+          <div class="row" style="margin-bottom:6px">
+            <div class="pill" id="progressLabel">Preparing…</div>
+            <div class="small" id="progressDetail"></div>
+          </div>
+          <div class="progress"><div class="bar" id="progressBar"></div></div>
+        </div>
+
+        <div style="margin-top:14px" class="notice">
+          Runs entirely in your browser. No files are uploaded to servers.
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Results & Editor -->
+    <section class="panel">
+      <div class="section-title">2) Review, Edit & Export</div>
+      <div class="panel-body">
+        <div id="rawPreview" class="hidden">
+          <h3>Raw Extracted Text</h3>
+          <textarea id="rawText" rows="6" class="mono"></textarea>
+        </div>
+
+        <div class="hr"></div>
+
+        <div id="structuredEditor"></div>
+
+        <div class="footer-actions">
+          <button id="btnToggleRaw" class="btn">Toggle Raw</button>
+          <button id="btnAutoCategorize" class="btn">Re-categorize</button>
+          <button id="btnExportJSON" class="btn btn-primary">Export JSON</button>
+          <button id="btnExportText" class="btn btn-secondary">Export Text</button>
+          <button id="btnResetSections" class="btn btn-danger">Reset Sections</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Libraries (client-side only) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.min.mjs" type="module"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script type="module">
+    // App State
+    const state = {
+      files: [],
+      rawTexts: [], // array of page/image texts
+      combinedText: "",
+      structured: defaultStructured(),
+    };
+
+    function defaultStructured(){
+      return {
+        personalInformation: {
+          fullName: "",
+          email: "",
+          phone: "",
+          location: "",
+          links: [],
+          summary: ""
+        },
+        education: [], // {institution, degree, field, startDate, endDate, details}
+        workExperience: [], // {company, role, startDate, endDate, location, bullets:[]}
+        skills: [], // array of strings
+        certifications: [], // {name, issuer, date}
+        languages: [] // {name, level}
+      };
+    }
+
+    // Elements
+    const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    const btnExtract = document.getElementById('btnExtract');
+    const btnClear = document.getElementById('btnClear');
+    const dropZone = document.getElementById('dropZone');
+    const ocrLang = document.getElementById('ocrLang');
+
+    const progressBlock = document.getElementById('progressBlock');
+    const progressBar = document.getElementById('progressBar');
+    const progressLabel = document.getElementById('progressLabel');
+    const progressDetail = document.getElementById('progressDetail');
+
+    const rawPreview = document.getElementById('rawPreview');
+    const rawText = document.getElementById('rawText');
+    const structuredEditor = document.getElementById('structuredEditor');
+
+    const btnToggleRaw = document.getElementById('btnToggleRaw');
+    const btnAutoCategorize = document.getElementById('btnAutoCategorize');
+    const btnExportJSON = document.getElementById('btnExportJSON');
+    const btnExportText = document.getElementById('btnExportText');
+    const btnResetSections = document.getElementById('btnResetSections');
+
+    // File handlers
+    fileInput.addEventListener('change', (e) => {
+      addFiles([...e.target.files]);
+    });
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.style.borderColor = '#22c55e';
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.style.borderColor = '';
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.style.borderColor = '';
+      const items = [...e.dataTransfer.files];
+      addFiles(items);
+    });
+
+    btnClear.addEventListener('click', () => {
+      state.files = [];
+      state.rawTexts = [];
+      state.combinedText = "";
+      state.structured = defaultStructured();
+      fileList.innerHTML = "";
+      rawText.value = "";
+      rawPreview.classList.add('hidden');
+      structuredEditor.innerHTML = "";
+      updateProgress(0, "Cleared", "");
+    });
+
+    function addFiles(files){
+      const accepted = files.filter(f => /pdf|image/.test(f.type) || /\.pdf$/i.test(f.name) || /\.(png|jpg|jpeg)$/i.test(f.name));
+      state.files.push(...accepted);
+      renderFileChips();
+    }
+
+    function renderFileChips(){
+      fileList.innerHTML = "";
+      state.files.forEach((f, idx) => {
+        const div = document.createElement('div');
+        div.className = 'chip';
+        div.textContent = `${f.name}`;
+        div.title = 'Click to remove';
+        div.style.cursor = 'pointer';
+        div.addEventListener('click', () => {
+          state.files.splice(idx,1);
+          renderFileChips();
+        });
+        fileList.appendChild(div);
+      });
+    }
+
+    // Progress
+    function updateProgress(percent, label, detail=""){
+      progressBlock.classList.remove('hidden');
+      progressBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+      progressLabel.textContent = label;
+      progressDetail.textContent = detail;
+    }
+
+    // Extraction entry
+    btnExtract.addEventListener('click', async () => {
+      if(state.files.length === 0){
+        alert("Please add at least one PDF or image.");
+        return;
+      }
+      state.rawTexts = [];
+      updateProgress(1, "Initializing", "");
+      // Process sequentially for simplicity and memory
+      let processed = 0;
+      for(const file of state.files){
+        if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)){
+          await processPDF(file);
+        } else {
+          await processImage(file);
+        }
+        processed++;
+        updateProgress(Math.round((processed/state.files.length)*100), "Processing files", `${processed}/${state.files.length}`);
+      }
+      state.combinedText = state.rawTexts.join("\n\n---\n\n");
+      rawText.value = state.combinedText;
+      rawPreview.classList.remove('hidden');
+
+      updateProgress(100, "Extraction complete", `${state.rawTexts.length} page(s)/image(s) extracted`);
+      // Initial categorization
+      state.structured = defaultStructured();
+      categorizeIntoSections(state.combinedText, state.structured);
+      renderStructuredEditor();
+    });
+
+    // PDF processing: use PDF.js textContent. If a page has too little text, fallback to OCR via canvas image.
+    async function processPDF(file){
+      updateProgress(5, "Loading PDF", file.name);
+      const arrayBuf = await file.arrayBuffer();
+      // Import PDF.js dynamically (already loaded as module above)
+      const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.mjs');
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuf, useWorkerFetch: false, isEvalSupported: true, cMapUrl: undefined, standardFontDataUrl: undefined });
+      const pdf = await loadingTask.promise;
+      for(let p=1; p<=pdf.numPages; p++){
+        updateProgress(undefined, `Reading PDF page ${p}/${pdf.numPages}`, file.name);
+        const page = await pdf.getPage(p);
+        // Extract text
+        let pageText = "";
+        try{
+          const textContent = await page.getTextContent();
+          pageText = textContent.items.map(it => it.str).join(' ').replace(/\s+/g,' ').trim();
+        }catch(e){
+          pageText = "";
+        }
+
+        if(!pageText || pageText.length < 30){
+          // likely scanned; render to canvas and OCR
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const blob = await new Promise(res => canvas.toBlob(res,'image/png',1));
+          const imageFile = new File([blob], `${file.name}-page${p}.png`, { type: 'image/png' });
+          const ocrText = await runOCR(imageFile, `${file.name} p${p}`);
+          state.rawTexts.push(ocrText);
+        } else {
+          state.rawTexts.push(pageText);
+        }
+      }
+    }
+
+    // Image processing via Tesseract.js
+    async function processImage(file){
+      const txt = await runOCR(file, file.name);
+      state.rawTexts.push(txt);
+    }
+
+    async function runOCR(file, label){
+      updateProgress(undefined, "OCR", label);
+      const lang = ocrLang.value || "eng";
+      const worker = await Tesseract.createWorker(lang, 1, {
+        logger: m => {
+          if(m.status === 'recognizing text' && m.progress != null){
+            updateProgress(Math.round(m.progress*100), `OCR ${label}`, `${Math.round(m.progress*100)}%`);
+          }
+        }
+      });
+      const { data: { text } } = await worker.recognize(URL.createObjectURL(file));
+      await worker.terminate();
+      return text.replace(/\s+\n/g, '\n').trim();
+    }
+
+    // Heuristic categorization
+    function categorizeIntoSections(text, out){
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      // Simple signals
+      const emailMatch = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig);
+      const phoneMatch = text.match(/(\+?\d[\d\s().-]{7,}\d)/g);
+      const links = Array.from(new Set((text.match(/https?:\/\/[^\s)]+/g) || []).concat(text.match(/\b(?:www\.)?[a-z0-9-]+\.(?:com|net|io|org|dev|ai|co)(?:\/\S*)?/gi) || []))).slice(0,10);
+
+      // Name guess: first non-empty line that looks like a name (few words, mostly letters)
+      const nameGuess = (lines.find(l => /^[A-Za-z][A-Za-z .,'-]{2,}$/.test(l) && l.split(/\s+/).length<=5) || "").trim();
+
+      out.personalInformation.fullName = nameGuess || out.personalInformation.fullName;
+      out.personalInformation.email = emailMatch ? emailMatch[0] : out.personalInformation.email;
+      out.personalInformation.phone = phoneMatch ? phoneMatch[0] : out.personalInformation.phone;
+      out.personalInformation.links = links.length? links: out.personalInformation.links;
+
+      // Chunk by likely headers
+      const headerRegex = /^(personal information|about|summary|profile|education|academics|work experience|experience|employment|professional experience|skills|technical skills|competencies|certifications|licenses|awards|languages|language)$/i;
+
+      const sections = [];
+      let current = { title: "Other", lines: [] };
+      for(const l of lines){
+        if(headerRegex.test(l)){
+          if(current.lines.length) sections.push(current);
+          current = { title: l.trim(), lines: [] };
+        } else {
+          current.lines.push(l);
+        }
+      }
+      if(current.lines.length) sections.push(current);
+
+      const getBlock = (title) => sections.find(s => new RegExp(`^${title}$`, 'i').test(s.title)) || sections.find(s => new RegExp(title,'i').test(s.title));
+
+      // Summary
+      const about = getBlock("(personal information|about|summary|profile)");
+      if(about){
+        const txt = about.lines.join(' ');
+        if(txt.length > 20) out.personalInformation.summary = txt;
+      }
+
+      // Education parsing
+      const edu = getBlock("education|academics");
+      if(edu){
+        const items = splitByBulletOrBreak(edu.lines);
+        items.forEach(it => {
+          const o = { institution:"", degree:"", field:"", startDate:"", endDate:"", details:"" };
+          // heuristics
+          const inst = it.match(/([A-Z][A-Za-z&.'\- ]+ (University|College|Institute|School))/i);
+          if(inst) o.institution = inst[0];
+          const degree = it.match(/\b(Ph\.?D\.?|M\.?Sc\.?|M\.?S\.?|M\.?Eng\.?|MBA|B\.?Sc\.?|B\.?S\.?|B\.?Eng\.?|Bachelor|Master|Doctorate)\b/i);
+          if(degree) o.degree = degree[0];
+          const field = it.match(/\b(?:in|of)\s+([A-Za-z &\/\-]+)(?=,|\.|;|$)/i);
+          if(field) o.field = field[1].trim();
+          const dates = extractDates(it);
+          o.startDate = dates.start || "";
+          o.endDate = dates.end || "";
+          o.details = it;
+          out.education.push(o);
+        });
+      }
+
+      // Experience parsing
+      const exp = getBlock("(work experience|experience|employment|professional experience)");
+      if(exp){
+        const items = splitByBulletOrBreak(exp.lines);
+        items.forEach(it => {
+          const o = { company:"", role:"", startDate:"", endDate:"", location:"", bullets:[] };
+          // common pattern: Role at Company
+          const at = it.match(/^(.+?)\s+(?:@|at)\s+(.+?)(?:,|\.|$)/i);
+          if(at){ o.role = at[1].trim(); o.company = at[2].trim(); }
+          // fallback: Company - Role
+          const dash = it.match(/^(.+?)\s+-\s+(.+?)(?:,|\.|$)/);
+          if(!o.role && dash){ o.company = dash[1].trim(); o.role = dash[2].trim(); }
+          const dates = extractDates(it);
+          o.startDate = dates.start || "";
+          o.endDate = dates.end || "";
+          const loc = it.match(/\b([A-Z][A-Za-z .'-]+,\s*[A-Z][A-Za-z .'-]+)\b/);
+          if(loc) o.location = loc[1];
+          // bullets
+          o.bullets = it.split(/•|- |\u2022/).map(s => s.trim()).filter(s => s && s.length>2);
+          out.workExperience.push(o);
+        });
+      }
+
+      // Skills
+      const skillsSec = getBlock("(skills|technical skills|competencies)");
+      if(skillsSec){
+        const joined = skillsSec.lines.join(' ');
+        const parts = joined.split(/[,;•\n]/).map(s => s.trim()).filter(Boolean);
+        const uniq = Array.from(new Set(parts.map(s => normalizeSkill(s)))).filter(Boolean);
+        out.skills.push(...uniq);
+        out.skills = Array.from(new Set(out.skills)).slice(0,200);
+      }
+
+      // Certifications
+      const certSec = getBlock("(certifications|licenses|awards)");
+      if(certSec){
+        splitByBulletOrBreak(certSec.lines).forEach(it => {
+          const o = { name: it, issuer: "", date: "" };
+          const issuer = it.match(/(?:by|from)\s+([^,|]+)(?:,|$)/i);
+          if(issuer) o.issuer = issuer[1].trim();
+          const d = it.match(/\b(20\d{2}|19\d{2})\b/);
+          if(d) o.date = d[0];
+          out.certifications.push(o);
+        });
+      }
+
+      // Languages
+      const langSec = getBlock("(languages|language)");
+      if(langSec){
+        const parts = langSec.lines.join(' ').split(/[,;•\n]/).map(s => s.trim()).filter(Boolean);
+        parts.forEach(p => {
+          const m = p.match(/^([A-Za-z ]+)(?:\s*-\s*|\s*\(|:\s*)([A-Za-z ]+)\)?$/);
+          if(m){
+            out.languages.push({ name: m[1].trim(), level: m[2].trim() });
+          } else {
+            out.languages.push({ name: p, level: "" });
+          }
+        });
+      }
+    }
+
+    function splitByBulletOrBreak(lines){
+      const joined = lines.join('\n');
+      const pieces = joined.split(/\n\s*\n|•|\u2022|^- |\n- /gm).map(s => s.trim()).filter(Boolean);
+      return pieces;
+    }
+
+    function extractDates(s){
+      // Supports: Jan 2020 - May 2022, 2019–Present, 2021 - Current, 03/2018 - 07/2020
+      const range = s.match(/((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.? \d{4}|\d{1,2}\/\d{4}|\d{4})\s*[-–—]\s*((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.? \d{4}|\d{1,2}\/\d{4}|\d{4}|Present|Current)/i);
+      const single = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.? \d{4}|\b\d{1,2}\/\d{4}\b|\b(19|20)\d{2}\b/gi);
+      let start="", end="";
+      if(range){
+        start = range[1]; end = range[3];
+      } else if(single && single.length>=1){
+        start = single[0];
+        end = single[1] || "";
+      }
+      return {start, end};
+    }
+
+    function normalizeSkill(s){
+      s = s.replace(/^(-|•)\s*/,'').trim();
+      if(!s || s.length>50) return "";
+      return s;
+    }
+
+    // Editor rendering
+    function renderStructuredEditor(){
+      const s = state.structured;
+      structuredEditor.innerHTML = "";
+
+      // Personal Information
+      renderSectionBlock("Personal Information", () => {
+        return `
+          <div class="kv">
+            <div><label class="small">Full Name</label><input id="pi_fullName" value="${esc(s.personalInformation.fullName)}"></div>
+            <div><label class="small">Email</label><input id="pi_email" value="${esc(s.personalInformation.email)}"></div>
+            <div><label class="small">Phone</label><input id="pi_phone" value="${esc(s.personalInformation.phone)}"></div>
+            <div><label class="small">Location</label><input id="pi_location" value="${esc(s.personalInformation.location)}"></div>
+          </div>
+          <div style="margin-top:8px"><label class="small">Links (comma-separated)</label>
+            <input id="pi_links" value="${esc(s.personalInformation.links.join(', '))}">
+          </div>
+          <div style="margin-top:8px"><label class="small">Summary</label>
+            <textarea id="pi_summary" rows="3">${esc(s.personalInformation.summary)}</textarea>
+          </div>
+        `;
+      }, [
+        {label:"Save", action: savePersonalInfo, cls:"btn-primary"},
+        {label:"Clear", action: () => { s.personalInformation = {fullName:"",email:"",phone:"",location:"",links:[],summary:""}; renderStructuredEditor(); }, cls:"btn-ghost"}
+      ]);
+
+      // Education
+      renderArraySection("Education", s.education, renderEducationItem, addEducationItem);
+
+      // Work Experience
+      renderArraySection("Work Experience", s.workExperience, renderExperienceItem, addExperienceItem);
+
+      // Skills
+      renderSectionBlock("Skills", () => {
+        return `
+          <div><label class="small">Skills (comma or newline separated)</label>
+          <textarea id="skills_text" rows="3">${esc(s.skills.join(', '))}</textarea></div>
+        `;
+      }, [
+        {label:"Save", action: () => {
+          const val = document.getElementById('skills_text').value;
+          const parts = val.split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+          s.skills = Array.from(new Set(parts));
+          renderStructuredEditor();
+        }, cls:"btn-primary"},
+        {label:"Clear", action: () => { s.skills = []; renderStructuredEditor(); }, cls:"btn-ghost"}
+      ]);
+
+      // Certifications
+      renderArraySection("Certifications", s.certifications, renderCertItem, addCertItem);
+
+      // Languages
+      renderArraySection("Languages", s.languages, renderLanguageItem, addLanguageItem);
+    }
+
+    function renderSectionBlock(title, innerHTMLFn, actions=[]){
+      const wrap = document.createElement('div');
+      wrap.className = 'section';
+      const header = document.createElement('h3');
+      header.innerHTML = `<span>${title}</span>`;
+      const actionsDiv = document.createElement('div');
+      actionsDiv.className = 'section-actions';
+      actions.forEach(a => {
+        const btn = document.createElement('button');
+        btn.className = `btn ${a.cls||""}`;
+        btn.textContent = a.label;
+        btn.addEventListener('click', a.action);
+        actionsDiv.appendChild(btn);
+      });
+      header.appendChild(actionsDiv);
+      wrap.appendChild(header);
+      const body = document.createElement('div');
+      body.innerHTML = innerHTMLFn();
+      wrap.appendChild(body);
+      structuredEditor.appendChild(wrap);
+    }
+
+    function renderArraySection(title, arr, renderer, addFn){
+      const wrap = document.createElement('div');
+      wrap.className = 'section';
+      const header = document.createElement('h3');
+      header.innerHTML = `<span>${title} <span class="muted">(${arr.length})</span></span>`;
+      const actionsDiv = document.createElement('div');
+      actionsDiv.className = 'section-actions';
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn';
+      addBtn.textContent = "Add";
+      addBtn.addEventListener('click', () => { addFn(); renderStructuredEditor(); });
+      actionsDiv.appendChild(addBtn);
+      const clearBtn = document.createElement('button');
+      clearBtn.className = 'btn btn-ghost';
+      clearBtn.textContent = "Clear";
+      clearBtn.addEventListener('click', () => { arr.length = 0; renderStructuredEditor(); });
+      actionsDiv.appendChild(clearBtn);
+      header.appendChild(actionsDiv);
+      wrap.appendChild(header);
+
+      arr.forEach((item, idx) => {
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'item';
+        itemDiv.innerHTML = renderer(item, idx);
+        // bind deletion
+        const del = document.createElement('div');
+        del.className = 'row';
+        del.style.marginTop = '8px';
+        const left = document.createElement('div');
+        left.className = 'muted';
+        left.textContent = `Item ${idx+1}`;
+        const right = document.createElement('div');
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn btn-danger';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          arr.splice(idx,1);
+          renderStructuredEditor();
+        });
+        right.appendChild(delBtn);
+        del.appendChild(left); del.appendChild(right);
+        itemDiv.appendChild(del);
+        wrap.appendChild(itemDiv);
+      });
+
+      structuredEditor.appendChild(wrap);
+    }
+
+    function renderEducationItem(o, idx){
+      return `
+        <div class="kv">
+          <div><label class="small">Institution</label><input data-bind="education.${idx}.institution" value="${esc(o.institution)}"></div>
+          <div><label class="small">Degree</label><input data-bind="education.${idx}.degree" value="${esc(o.degree)}"></div>
+          <div><label class="small">Field</label><input data-bind="education.${idx}.field" value="${esc(o.field)}"></div>
+          <div><label class="small">Start</label><input data-bind="education.${idx}.startDate" value="${esc(o.startDate)}"></div>
+          <div><label class="small">End</label><input data-bind="education.${idx}.endDate" value="${esc(o.endDate)}"></div>
+        </div>
+        <div style="margin-top:8px"><label class="small">Details</label><textarea rows="2" data-bind="education.${idx}.details">${esc(o.details||"")}</textarea></div>
+      `;
+    }
+
+    function renderExperienceItem(o, idx){
+      return `
+        <div class="kv">
+          <div><label class="small">Company</label><input data-bind="workExperience.${idx}.company" value="${esc(o.company)}"></div>
+          <div><label class="small">Role</label><input data-bind="workExperience.${idx}.role" value="${esc(o.role)}"></div>
+          <div><label class="small">Start</label><input data-bind="workExperience.${idx}.startDate" value="${esc(o.startDate)}"></div>
+          <div><label class="small">End</label><input data-bind="workExperience.${idx}.endDate" value="${esc(o.endDate)}"></div>
+          <div><label class="small">Location</label><input data-bind="workExperience.${idx}.location" value="${esc(o.location)}"></div>
+        </div>
+        <div style="margin-top:8px"><label class="small">Bullets (one per line)</label>
+          <textarea rows="3" data-bind="workExperience.${idx}.bullets">${esc((o.bullets||[]).join('\n'))}</textarea>
+        </div>
+      `;
+    }
+
+    function renderCertItem(o, idx){
+      return `
+        <div class="kv">
+          <div><label class="small">Name</label><input data-bind="certifications.${idx}.name" value="${esc(o.name)}"></div>
+          <div><label class="small">Issuer</label><input data-bind="certifications.${idx}.issuer" value="${esc(o.issuer)}"></div>
+          <div><label class="small">Date</label><input data-bind="certifications.${idx}.date" value="${esc(o.date)}"></div>
+        </div>
+      `;
+    }
+
+    function renderLanguageItem(o, idx){
+      return `
+        <div class="kv">
+          <div><label class="small">Language</label><input data-bind="languages.${idx}.name" value="${esc(o.name)}"></div>
+          <div><label class="small">Level</label><input data-bind="languages.${idx}.level" value="${esc(o.level)}" placeholder="Native, Fluent, B2, etc."></div>
+        </div>
+      `;
+    }
+
+    function addEducationItem(){
+      state.structured.education.push({institution:"", degree:"", field:"", startDate:"", endDate:"", details:""});
+    }
+    function addExperienceItem(){
+      state.structured.workExperience.push({company:"", role:"", startDate:"", endDate:"", location:"", bullets:[]});
+    }
+    function addCertItem(){
+      state.structured.certifications.push({name:"", issuer:"", date:""});
+    }
+    function addLanguageItem(){
+      state.structured.languages.push({name:"", level:""});
+    }
+
+    // Simple two-way binding for inputs/textarea with data-bind="path.to.prop"
+    structuredEditor.addEventListener('input', (e) => {
+      const t = e.target;
+      const bind = t.getAttribute('data-bind');
+      if(!bind) return;
+      setByPath(state.structured, bind, t.tagName === 'TEXTAREA' && bind.endsWith('.bullets') ? t.value.split(/\r?\n/).filter(Boolean) : t.value);
+    });
+
+    function setByPath(obj, path, value){
+      const parts = path.split('.');
+      let target = obj;
+      for(let i=0;i<parts.length-1;i++){
+        const k = parts[i];
+        target = target[k];
+      }
+      target[parts[parts.length-1]] = value;
+    }
+
+    function savePersonalInfo(){
+      const s = state.structured.personalInformation;
+      s.fullName = document.getElementById('pi_fullName').value.trim();
+      s.email = document.getElementById('pi_email').value.trim();
+      s.phone = document.getElementById('pi_phone').value.trim();
+      s.location = document.getElementById('pi_location').value.trim();
+      s.links = document.getElementById('pi_links').value.split(/[,;\s]\s*/).map(x=>x.trim()).filter(Boolean);
+      s.summary = document.getElementById('pi_summary').value.trim();
+      renderStructuredEditor();
+    }
+
+    // Re-categorize button
+    btnAutoCategorize.addEventListener('click', () => {
+      const preservePI = {...state.structured.personalInformation};
+      state.structured = defaultStructured();
+      // Keep personal info if user already edited
+      state.structured.personalInformation = preservePI;
+      categorizeIntoSections(rawText.value || state.combinedText, state.structured);
+      renderStructuredEditor();
+    });
+
+    // Toggle raw
+    btnToggleRaw.addEventListener('click', () => {
+      rawPreview.classList.toggle('hidden');
+    });
+
+    // Reset sections
+    btnResetSections.addEventListener('click', () => {
+      if(confirm("Reset organized data to empty?")){
+        state.structured = defaultStructured();
+        renderStructuredEditor();
+      }
+    });
+
+    // Export JSON
+    btnExportJSON.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.structured, null, 2)], {type:'application/json'});
+      downloadBlob(blob, 'cv-structured.json');
+    });
+
+    // Export formatted text (CV-ready outline)
+    btnExportText.addEventListener('click', () => {
+      const s = state.structured;
+      let out = [];
+      out.push(`# ${s.personalInformation.fullName || 'Your Name'}`);
+      let line2 = [];
+      if(s.personalInformation.email) line2.push(s.personalInformation.email);
+      if(s.personalInformation.phone) line2.push(s.personalInformation.phone);
+      if(s.personalInformation.location) line2.push(s.personalInformation.location);
+      if(s.personalInformation.links && s.personalInformation.links.length) line2.push(s.personalInformation.links.join(' | '));
+      if(line2.length) out.push(line2.join(' • '));
+      if(s.personalInformation.summary) out.push('\nSummary:\n' + s.personalInformation.summary);
+
+      if(s.workExperience.length){
+        out.push('\nExperience:');
+        s.workExperience.forEach(w => {
+          out.push(`- ${w.role || 'Role'} at ${w.company || 'Company'} (${w.startDate || ''} - ${w.endDate || ''}) ${w.location? ' — '+w.location:''}`);
+          (w.bullets||[]).forEach(b => out.push(`  • ${b}`));
+        });
+      }
+      if(s.education.length){
+        out.push('\nEducation:');
+        s.education.forEach(e => {
+          out.push(`- ${e.degree || ''} ${e.field? 'in '+e.field:''} — ${e.institution || ''} (${e.startDate || ''} - ${e.endDate || ''})`);
+          if(e.details) out.push(`  • ${e.details}`);
+        });
+      }
+      if(s.skills.length){
+        out.push('\nSkills:');
+        out.push('- ' + s.skills.join(', '));
+      }
+      if(s.certifications.length){
+        out.push('\nCertifications:');
+        s.certifications.forEach(c => {
+          out.push(`- ${c.name}${c.issuer? ' — ' + c.issuer:''}${c.date? ' ('+c.date+')':''}`);
+        });
+      }
+      if(s.languages.length){
+        out.push('\nLanguages:');
+        s.languages.forEach(l => out.push(`- ${l.name}${l.level? ' — ' + l.level:''}`));
+      }
+
+      const blob = new Blob([out.join('\n')], {type:'text/plain'});
+      downloadBlob(blob, 'cv-structured.txt');
+    });
+
+    function downloadBlob(blob, filename){
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+    }
+
+    // Escape for HTML
+    function esc(s){
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    // Initialize empty editor
+    renderStructuredEditor();
+  </script>
+
+  <script>
+    // Step-by-step inline guide (non-blocking)
+    console.log("Guide:");
+    console.log("1) Add PDFs and/or images via Choose Files or drag-and-drop.");
+    console.log("2) Click Start Extraction. Progress updates will show for PDF parsing and OCR.");
+    console.log("3) Review Raw Extracted Text (Toggle Raw).");
+    console.log("4) Edit sections on the right; add/merge/delete as needed.");
+    console.log("5) Re-categorize if you edit raw text.");
+    console.log("6) Export JSON or formatted text.");
+  </script>
+</body>
+</html>
